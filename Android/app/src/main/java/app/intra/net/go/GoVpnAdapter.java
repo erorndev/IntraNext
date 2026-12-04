@@ -246,6 +246,21 @@ public class GoVpnAdapter {
     if (failure != null) {
       LogWrapper.logException(failure);
       VpnController.getInstance().onConnectionStateChanged(vpnService, IntraVpnService.State.FAILING);
+      return;
+    }
+
+    warmup(server, update);
+  }
+
+  private void warmup(DoHServer server, int update) {
+    try {
+      Backend.warmup(server);
+    } catch (Exception e) {
+      LogWrapper.logException(e);
+      return;
+    }
+    if (update == latestUpdate.get()) {
+      VpnController.getInstance().onConnectionStateChanged(vpnService, IntraVpnService.State.WORKING);
     }
   }
 

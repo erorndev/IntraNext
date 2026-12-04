@@ -15,6 +15,7 @@ limitations under the License.
 */
 package app.intra.sys;
 
+import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.VpnService;
@@ -62,7 +63,12 @@ public class IntraTileService extends TileService {
                 // Open Main activity when VPN permission has not been granted.
                 Intent intent = new Intent(this, MainActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivityAndCollapse(intent);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startActivityAndCollapse(PendingIntent.getActivity(
+                        this, 0, intent, PendingIntent.FLAG_IMMUTABLE));
+                } else {
+                    startActivityAndCollapse(intent);
+                }
             }
         }
     }

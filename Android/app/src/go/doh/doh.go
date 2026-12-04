@@ -108,6 +108,8 @@ type resolver struct {
 // Wait up to three seconds for the TCP handshake to complete.
 const tcpTimeout time.Duration = 3 * time.Second
 
+const queryTimeout = 30 * time.Second
+
 func (r *resolver) dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	logging.Debug("DoH(resolver.dial) - dialing", "addr", addr)
 	domain, portStr, err := net.SplitHostPort(addr)
@@ -214,6 +216,7 @@ func NewResolver(rawurl string, addrs []string, dialer *net.Dialer, auth ClientA
 	}
 
 	// Override the dial function.
+	t.client.Timeout = queryTimeout
 	t.client.Transport = &http.Transport{
 		DialContext:           t.dial,
 		ForceAttemptHTTP2:     true,
@@ -407,13 +410,12 @@ func (r *resolver) sendRequest(id uint16, req *http.Request) (response []byte, h
 		return
 	}
 	logging.Debug("DoH(resolver.sendRequest) - got response", "id", id)
+	defer httpResponse.Body.Close()
 	response, err = io.ReadAll(httpResponse.Body)
 	if err != nil {
 		qerr = &queryError{BadResponse, err}
 		return
 	}
-	httpResponse.Body.Close()
-	logging.Debug("DoH(resolver.sendRequest) - response closed", "id", id)
 
 	// Update the hostname, which could have changed due to a redirect.
 	hostname = httpResponse.Request.URL.Hostname()
@@ -488,6 +490,17 @@ func (r *resolver) Query(ctx context.Context, q []byte) ([]byte, error) {
 	return response, err
 }
 
+func Warmup(ctx context.Context, r Resolver, q []byte) error {
+	res, ok := r.(*resolver)
+	if !ok {
+		return errors.New("unsupported resolver")
+	}
+	if _, _, qerr := res.doQuery(ctx, q); qerr != nil {
+		return qerr
+	}
+	return nil
+}
+
 func (r *resolver) GetURL() string {
 	return r.url
 }
@@ -530,28 +543,13 @@ func forwardQueryAndCheck(r Resolver, q []byte, c io.WriteCloser) {
 func Accept(r Resolver, c io.ReadWriteCloser) {
 	qlbuf := make([]byte, 2)
 	for {
-		n, err := c.Read(qlbuf)
-		if n == 0 {
-			logging.Debug("DoH(Accept) - TCP query socket clean shutdown")
+		if _, err := io.ReadFull(c, qlbuf); err != nil {
+			logging.Debug("DoH(Accept) - TCP query socket closed", "err", err)
 			break
 		}
-		if err != nil {
-			logging.Warn("DoH(Accept) - failed to read from TCP query socket", "err", err)
-			break
-		}
-		if n < 2 {
-			logging.Warn("DoH(Accept) - incomplete query length")
-			break
-		}
-		qlen := binary.BigEndian.Uint16(qlbuf)
-		q := make([]byte, qlen)
-		n, err = c.Read(q)
-		if err != nil {
+		q := make([]byte, binary.BigEndian.Uint16(qlbuf))
+		if _, err := io.ReadFull(c, q); err != nil {
 			logging.Warn("DoH(Accept) - failed to read query", "err", err)
-			break
-		}
-		if n != int(qlen) {
-			logging.Warn("DoH(Accept) - incomplete query (n < qlen)", "n", n, "qlen", qlen)
 			break
 		}
 		go forwardQueryAndCheck(r, q, c)
