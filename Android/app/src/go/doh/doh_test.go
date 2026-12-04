@@ -408,6 +408,7 @@ func TestDohIPConfirmDisconfirm(t *testing.T) {
 
 	// simulate http-fail with doh server-ip set to previously confirmed-ip
 	rt := makeTestRoundTripper()
+	resolver.cache.entries = nil
 	resolver.client.Transport = rt
 	go func() {
 		req := <-rt.req

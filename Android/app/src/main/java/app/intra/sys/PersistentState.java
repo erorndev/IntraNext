@@ -41,6 +41,7 @@ public class PersistentState {
 
   public static final String APPS_KEY = "pref_apps";
   public static final String URL_KEY = "pref_server_url";
+  public static final String BACKUP_KEY = "pref_backup_server";
 
   private static final String APPROVED_KEY = "approved";
   private static final String ENABLED_KEY = "enabled";
@@ -110,6 +111,10 @@ public class PersistentState {
       return;
     }
     setServerUrl(context, url);
+  }
+
+  public static boolean getBackupEnabled(Context context) {
+    return getUserPreferences(context).getBoolean(BACKUP_KEY, false);
   }
 
   public static void setServerUrl(Context context, String url) {

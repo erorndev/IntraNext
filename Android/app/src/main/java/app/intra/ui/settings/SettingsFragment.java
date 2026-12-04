@@ -25,6 +25,17 @@ import androidx.fragment.app.DialogFragment;
 import androidx.preference.MultiSelectListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import app.intra.R;
 import app.intra.sys.firebase.LogWrapper;
 import app.intra.sys.PersistentState;
@@ -113,23 +124,75 @@ public class SettingsFragment extends PreferenceFragmentCompat {
       dialogFragment.setTargetFragment(this, 0);
       dialogFragment.show(getFragmentManager(), null);
     } else {
-      // This is the app exclusion dialog.
-      final ArrayList<AppInfo> appList = getAppList();
-      if (appList != null) {
-        String[] labels = new String[appList.size()];
-        String[] packageNames = new String[appList.size()];
-        for (int i = 0; i < appList.size(); ++i) {
-          AppInfo entry = appList.get(i);
-          labels[i] = entry.label;
-          packageNames[i] = entry.packageName;
-        }
+      showAppDialog();
+    }
+  }
 
-        appPref.setEntries(labels);
-        appPref.setEntryValues(packageNames);
+  private void showAppDialog() {
+    final List<AppInfo> apps = getAppList();
+    if (apps == null) {
+      return;
+    }
+    final Set<String> selected = new HashSet<>(appPref.getValues());
+    final List<AppInfo> shown = new ArrayList<>();
+
+    LinearLayout layout = new LinearLayout(requireContext());
+    layout.setOrientation(LinearLayout.VERTICAL);
+    int padding = (int) (24 * getResources().getDisplayMetrics().density);
+    layout.setPadding(padding, 0, padding, 0);
+    EditText search = new EditText(requireContext());
+    search.setHint(R.string.search_apps);
+    search.setSingleLine();
+    ListView list = new ListView(requireContext());
+    list.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
+    layout.addView(search);
+    layout.addView(list);
+
+    AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.excluded_apps_title)
+        .setView(layout)
+        .setPositiveButton(android.R.string.ok, (d, which) -> appPref.setValues(selected))
+        .setNegativeButton(android.R.string.cancel, null)
+        .create();
+
+    Runnable filter = () -> {
+      String text = search.getText().toString().toLowerCase(Locale.getDefault());
+      shown.clear();
+      List<String> labels = new ArrayList<>();
+      for (AppInfo app : apps) {
+        String label = app.label != null ? app.label : app.packageName;
+        if (label.toLowerCase(Locale.getDefault()).contains(text)) {
+          shown.add(app);
+          labels.add(label);
+        }
+      }
+      list.setAdapter(new ArrayAdapter<>(dialog.getContext(),
+          android.R.layout.simple_list_item_multiple_choice, labels));
+      for (int i = 0; i < shown.size(); ++i) {
+        list.setItemChecked(i, selected.contains(shown.get(i).packageName));
+      }
+    };
+    list.setOnItemClickListener((parent, view, position, id) -> {
+      if (list.isItemChecked(position)) {
+        selected.add(shown.get(position).packageName);
+      } else {
+        selected.remove(shown.get(position).packageName);
+      }
+    });
+    search.addTextChangedListener(new TextWatcher() {
+      @Override
+      public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+      @Override
+      public void onTextChanged(CharSequence s, int start, int before, int count) {
+        filter.run();
       }
 
-      super.onDisplayPreferenceDialog(preference);
-    }
+      @Override
+      public void afterTextChanged(Editable s) {}
+    });
+    filter.run();
+    dialog.show();
   }
 
   /**

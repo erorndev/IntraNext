@@ -2,8 +2,9 @@
 <resources>
   <color name="accent_good">#536dfe</color>
   <color name="accent_bad">#ff4081</color>
-  <color name="background">#202124</color>
-  <color name="floating">#2d2d2d</color>
-  <color name="light">#393939</color>
-  <color name="indicator">#deffffff</color>
+  <color name="background">#ffffff</color>
+  <color name="floating">#f1f3f4</color>
+  <color name="light">#e4e6e9</color>
+  <color name="indicator">#de000000</color>
+  <bool name="light_bars">true</bool>
 </resources>

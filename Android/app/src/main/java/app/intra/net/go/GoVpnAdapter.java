@@ -217,7 +217,11 @@ public class GoVpnAdapter {
     DoHServer server = null;
     Exception failure = null;
     try {
-      server = makeDoHServer(PersistentState.getServerUrl(vpnService));
+      String url = PersistentState.getServerUrl(vpnService);
+      server = makeDoHServer(url);
+      if (PersistentState.getBackupEnabled(vpnService)) {
+        addBackup(server, PersistentState.expandUrl(vpnService, url));
+      }
     } catch (Exception e) {
       failure = e;
     }
@@ -250,6 +254,15 @@ public class GoVpnAdapter {
     }
 
     warmup(server, update);
+  }
+
+  private void addBackup(DoHServer server, String primary) {
+    String[] urls = vpnService.getResources().getStringArray(R.array.urls);
+    try {
+      server.setBackup(makeDoHServer(primary.equals(urls[0]) ? urls[1] : urls[0]));
+    } catch (Exception e) {
+      LogWrapper.logException(e);
+    }
   }
 
   private void warmup(DoHServer server, int update) {

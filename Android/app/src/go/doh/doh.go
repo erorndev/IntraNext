@@ -103,6 +103,7 @@ type resolver struct {
 	listener           Listener
 	hangoverLock       sync.RWMutex
 	hangoverExpiration time.Time
+	cache              cache
 }
 
 // Wait up to three seconds for the TCP handshake to complete.
@@ -440,8 +441,20 @@ func (r *resolver) Query(ctx context.Context, q []byte) ([]byte, error) {
 		token = r.listener.OnQuery(r.url)
 	}
 
+	if response, ip := r.cache.get(q); response != nil {
+		if r.listener != nil {
+			r.listener.OnResponse(token, &Summary{Query: q, Response: response, Server: ip, Status: Complete})
+		}
+		return response, nil
+	}
+
 	before := time.Now()
 	response, server, qerr := r.doQuery(ctx, q)
+	if qerr == nil && server != nil {
+		r.cache.put(q, response, server.IP.String())
+	} else if qerr == nil {
+		r.cache.put(q, response, "")
+	}
 	after := time.Now()
 
 	errIsCancel := false
@@ -491,6 +504,9 @@ func (r *resolver) Query(ctx context.Context, q []byte) ([]byte, error) {
 }
 
 func Warmup(ctx context.Context, r Resolver, q []byte) error {
+	if f, ok := r.(*fallback); ok {
+		r = f.Resolver
+	}
 	res, ok := r.(*resolver)
 	if !ok {
 		return errors.New("unsupported resolver")

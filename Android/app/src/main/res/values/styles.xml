@@ -1,7 +1,7 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
   <!-- Base application theme. -->
-  <style name="AppTheme" parent="Theme.Material3.Dark.NoActionBar">
+  <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
     <!-- Customizations go here. -->
     <item name="android:textColorLink">?android:textColorPrimary</item>
     <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Material</item>
@@ -19,6 +19,9 @@
     <item name="colorSurfaceContainerHigh">@color/floating</item>
     <item name="colorSurfaceContainerHighest">@color/light</item>
     <item name="android:statusBarColor">@color/background</item>
+    <item name="android:windowLightStatusBar" tools:targetApi="23">@bool/light_bars</item>
+    <item name="android:navigationBarColor">@color/background</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/light_bars</item>
     <item name="colorPrimaryDark">@color/background</item>
   </style>
   <style name="Biggest" parent="TextAppearance.Material3.DisplaySmall">

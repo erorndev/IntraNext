@@ -116,6 +116,9 @@ public class IntraVpnService extends VpnService implements NetworkListener,
       url = PersistentState.getServerUrl(this);
       spawnServerUpdate();
     }
+    if (PersistentState.BACKUP_KEY.equals(key)) {
+      spawnServerUpdate();
+    }
   }
 
   private void spawnServerUpdate() {
@@ -244,6 +247,9 @@ public class IntraVpnService extends VpnService implements NetworkListener,
     synchronized (vpnController) {
       // Attempt seamless handoff as described in the docs for VpnService.Builder.establish().
       final GoVpnAdapter oldAdapter = vpnAdapter;
+      if (oldAdapter == null) {
+        return;
+      }
       vpnAdapter = makeVpnAdapter();
       oldAdapter.close();
       if (vpnAdapter != null) {

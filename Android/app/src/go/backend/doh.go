@@ -155,6 +155,10 @@ func (e dohListenerAdapter) OnResponse(t doh.Token, s *doh.Summary) {
 	e.l.OnResponse(t, &DoHQuerySumary{s})
 }
 
+func (s *DoHServer) SetBackup(backup *DoHServer) {
+	s.r = doh.WithFallback(s.r, backup.r)
+}
+
 func Warmup(s *DoHServer) error {
 	return doh.Warmup(context.Background(), s.r, bytes.Clone(dohQuery))
 }

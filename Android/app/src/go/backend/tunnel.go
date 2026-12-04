@@ -18,11 +18,13 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"localhost/Intra/Android/app/src/go/doh"
 	"localhost/Intra/Android/app/src/go/intra"
 	"localhost/Intra/Android/app/src/go/intra/protect"
 	"localhost/Intra/Android/app/src/go/logging"
 	"localhost/Intra/Android/app/src/go/tuntap"
 	"os"
+	"time"
 
 	"golang.getoutline.org/sdk/network"
 )
@@ -33,9 +35,15 @@ import (
 type Session struct {
 	// TODO: hide this internal Tunnel when finished moving everything to backend
 	*intra.Tunnel
+	resolver doh.Resolver
 }
 
-func (s *Session) SetDoHServer(svr *DoHServer) { s.SetDNS(svr.r) }
+func (s *Session) SetDoHServer(svr *DoHServer) {
+	old := s.resolver
+	s.resolver = svr.r
+	s.SetDNS(svr.r)
+	doh.CloseIdle(old)
+}
 
 // ConnectSession reads packets from a TUN device and applies the Intra routing
 // rules. Currently, this only consists of redirecting DNS packets to a specified
@@ -70,7 +78,7 @@ func ConnectSession(
 	}
 	go copyUntilEOF(t, tun)
 	go copyUntilEOF(tun, t)
-	return &Session{t}, nil
+	return &Session{t, dohdns.r}, nil
 }
 
 func copyUntilEOF(dst, src io.ReadWriteCloser) {
@@ -79,11 +87,17 @@ func copyUntilEOF(dst, src io.ReadWriteCloser) {
 
 	const commonMTU = 1500
 	buf := make([]byte, commonMTU)
+	var delay time.Duration
 	for {
-		_, err := io.CopyBuffer(dst, src, buf)
+		n, err := io.CopyBuffer(dst, src, buf)
 		if err == nil || isErrClosed(err) {
 			return
 		}
+		if n > 0 {
+			delay = 0
+		}
+		time.Sleep(delay)
+		delay = min(delay*2+time.Millisecond, time.Second)
 	}
 }
 

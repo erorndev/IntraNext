@@ -126,6 +126,7 @@ public class MainActivity extends AppCompatActivity
 
   private void updateStatsDisplay(long numRequests, Transaction transaction) {
     showNumRequests(numRequests);
+    showLatency(transaction);
     showTransaction(transaction);
   }
 
@@ -133,6 +134,15 @@ public class MainActivity extends AppCompatActivity
     if (isHistoryEnabled()) {
       adapter.add(transaction);
     }
+  }
+
+  private void showLatency(Transaction transaction) {
+    if (controlView == null || transaction.status != Transaction.Status.COMPLETE) {
+      return;
+    }
+    TextView lastLookup = controlView.findViewById(R.id.last_lookup);
+    lastLookup.setText(
+        getString(R.string.last_lookup, transaction.responseTime - transaction.queryTime));
   }
 
   private void showNumRequests(long numRequests) {

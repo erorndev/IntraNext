@@ -111,8 +111,15 @@
             <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minLines="2"
+                    android:minLines="1"
                     android:text="@string/queries_per_minute"/>
+
+            <TextView
+                    android:id="@+id/last_lookup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                    tools:text="Last lookup: 40 ms"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

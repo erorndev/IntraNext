@@ -431,4 +431,8 @@
   only visible in the system's advanced notifications settings page.">
     Shown when Intra has encountered a problem.
   </string>
+  <string name="backup_server">Backup server</string>
+  <string name="backup_server_summary">If your server fails, send lookups to Google, or to Cloudflare if you already use Google</string>
+  <string name="search_apps">Search apps</string>
+  <string name="last_lookup">Last lookup: %1$d ms</string>
 </resources>

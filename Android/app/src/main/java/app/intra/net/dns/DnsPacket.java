@@ -173,7 +173,7 @@ public class DnsPacket {
       answer = readRecords(buffer, numAnswers);
       authority = readRecords(buffer, numAuthorities);
       additional = readRecords(buffer, numAdditional);
-    } catch (BufferUnderflowException e) {
+    } catch (BufferUnderflowException | NegativeArraySizeException e) {
       ProtocolException p = new ProtocolException("Packet too short");
       p.initCause(e);
       throw p;

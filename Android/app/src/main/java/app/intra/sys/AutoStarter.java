@@ -32,7 +32,8 @@ public class AutoStarter extends BroadcastReceiver {
 
   @Override
   public void onReceive(final Context context, Intent intent) {
-    if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+    if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
+        && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
       return;
     }
     LogWrapper.log(Log.DEBUG, LOG_TAG, "Boot event");

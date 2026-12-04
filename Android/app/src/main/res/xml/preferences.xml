@@ -4,6 +4,12 @@
             android:key="@string/server_choice_key"
             android:title="@string/server_choice"
             android:dialogTitle="@string/server_choice"/>
+    <SwitchPreferenceCompat
+            android:key="pref_backup_server"
+            android:widgetLayout="@layout/preference_switch"
+            android:defaultValue="false"
+            android:title="@string/backup_server"
+            android:summary="@string/backup_server_summary"/>
     <MultiSelectListPreference
             android:key="pref_apps"
             android:title="@string/excluded_apps"
