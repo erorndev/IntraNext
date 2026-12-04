@@ -15,6 +15,7 @@
 package intra
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -25,6 +26,7 @@ import (
 
 	"localhost/Intra/Android/app/src/go/doh"
 	"localhost/Intra/Android/app/src/go/intra/protect"
+	"localhost/Intra/Android/app/src/go/logging"
 
 	"golang.getoutline.org/sdk/network"
 	"golang.getoutline.org/sdk/transport"
@@ -103,6 +105,7 @@ type dohPacketReqSender struct {
 	response *dohPacketRespReceiver
 	proxy    *intraPacketProxy
 	stats    *tracker
+	pending  atomic.Int32
 }
 
 // DoH PacketResponseReceiver wrapper
@@ -119,26 +122,29 @@ var _ network.PacketResponseReceiver = (*dohPacketRespReceiver)(nil)
 // WriteTo implements PacketRequestSender.WriteTo. It will query the DoH server if the packet a DNS packet.
 func (req *dohPacketReqSender) WriteTo(p []byte, destination netip.AddrPort) (int, error) {
 	if isEquivalentAddrPort(destination, req.proxy.fakeDNSAddr) {
-		defer func() {
-			// conn was only used for this DNS query, so it's unlikely to be used again
-			if req.stats.download.Load() == 0 && req.stats.upload.Load() == 0 {
-				req.Close()
-			}
-		}()
-
-		resp, err := (*req.proxy.dns.Load()).Query(req.proxy.ctx, p)
-		if err != nil {
-			return 0, fmt.Errorf("DoH request error: %w", err)
-		}
-		if len(resp) == 0 {
-			return 0, errors.New("empty DoH response")
-		}
-
-		return req.response.writeFrom(resp, net.UDPAddrFromAddrPort(req.proxy.fakeDNSAddr), false)
+		req.pending.Add(1)
+		go req.queryDNS(bytes.Clone(p))
+		return len(p), nil
 	}
-
 	req.stats.upload.Add(int64(len(p)))
 	return req.PacketRequestSender.WriteTo(p, destination)
+}
+
+func (req *dohPacketReqSender) queryDNS(q []byte) {
+	defer func() {
+		if req.pending.Add(-1) == 0 && req.stats.download.Load() == 0 && req.stats.upload.Load() == 0 {
+			req.Close()
+		}
+	}()
+
+	resp, err := (*req.proxy.dns.Load()).Query(req.proxy.ctx, q)
+	if len(resp) == 0 {
+		logging.Warn("DoH(queryDNS) - no response", "err", err)
+		return
+	}
+	if _, err := req.response.writeFrom(resp, net.UDPAddrFromAddrPort(req.proxy.fakeDNSAddr), false); err != nil {
+		logging.Warn("DoH(queryDNS) - failed to write response", "err", err)
+	}
 }
 
 // Close terminates the UDP session, and reports session stats to the listener.

@@ -15,6 +15,7 @@
 package backend
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -152,4 +153,8 @@ func (e dohListenerAdapter) OnQuery(url string) doh.Token {
 
 func (e dohListenerAdapter) OnResponse(t doh.Token, s *doh.Summary) {
 	e.l.OnResponse(t, &DoHQuerySumary{s})
+}
+
+func Warmup(s *DoHServer) error {
+	return doh.Warmup(context.Background(), s.r, bytes.Clone(dohQuery))
 }
